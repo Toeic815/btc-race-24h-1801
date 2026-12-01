@@ -4,40 +4,41 @@
 
 # btc-race-24h-1801
 
-Race a BTC trading bot live for 24 hours. This entry paper-trades cbBTC on 1-minute bars, starting with $1,000, long-only.
+A paper-trading bot for the make.fun 24-hour BTC race. It trades cbBTC (Solana, Orca Whirlpool) against USDC on 1-minute bars, long only, starting from 1,000 USDC.
 
 ## Strategy
 
-A dip-buying (mean-reversion) bot:
+A dip-buying (mean-reversion) bot, one position at a time:
 
-- **Entry:** when the close is at least 60 bps below the close 180 bars earlier, buy with 50% of equity.
-- **Exit:** take profit at +250 bps, stop loss at -120 bps, or force an exit after 240 bars held.
-- **Cooldown:** rest for 30 bars after each exit.
-- **Pacing:** if no fill has happened by bar 600, make one small trade (10% of equity) so the guardrail's one-fill requirement is met.
+- **Entry:** when the close is at least 60 bps below the close 180 bars earlier, buy with 50% of cash.
+- **Exit:** sell the whole position at +250 bps over cost (take profit), at -120 bps under cost (stop), or after 240 bars held, whichever comes first.
+- **Cooldown:** no new entry for 30 bars after an exit.
+- **Pacing:** if no buy has happened by bar 600, make one small trade (10% of cash, sold after 20 bars) so the guardrail's one-fill requirement is still met.
 
-All arithmetic is integer-only. The bot uses no clock, environment variables or randomness.
+All arithmetic is integer-only. The bot reads no clock or environment variables and uses no randomness, so two runs give identical output.
 
 ## Dev-window results
+
+Graded locally on the kit's dev window (1,440 bars):
 
 | Metric | Value |
 | --- | --- |
 | Net PnL | +5.20 USDC |
 | Fills | 4 |
 | Max drawdown | 0.87% |
-| Net PnL with 2x fees | +4.39 USDC |
+| Net PnL at 2x fees | +4.39 USDC |
 
-The run is deterministic: two runs produced byte-identical output.
+The two executions of the local grade matched byte for byte.
 
 ## Guardrails
 
-In the race window the bot must:
-
-- make at least 1 fill, and
-- keep max drawdown at or below 25%.
+On the race window the entry must make at least 1 fill (the final sale does not count) and keep max drawdown at or below 25%. The paced fallback exists for the first condition; the dev drawdown was under 1%.
 
 ## Caveats
 
-The edge is thin. These results come from 4 trades in a one-day window, so they are weak evidence. Race-window performance will depend on how the market moves.
+- The edge is thin. The dev result comes from 4 trades in a single day in which BTC rose about 3%, which favors dip-buying, so it is weak evidence.
+- The parameters were chosen on that same window. Nearby settings (a 100 bps drop threshold, an 80 bps stop) lost money there, so the profit depends on a few trades.
+- The race window is unseen. In a falling or choppy market the bot may trade rarely or lose; the pacing trade guarantees a fill, not a profit.
 
 ## Running
 
@@ -45,4 +46,8 @@ The edge is thin. These results come from 4 trades in a one-day window, so they 
 node main.ts
 ```
 
-The bot speaks the `bars-replay/v1` protocol. It needs Node 22 or later.
+The bot speaks the `agent-fun/bars-replay/v1` line protocol on stdin and stdout through `vendor/makefun-bars.ts` (the kit's SDK shim, unmodified). It needs Node 22.18 or later. To grade it against the kit's dev window:
+
+```sh
+node cli/makefun.mjs grade-local --kit <kit-dir> --bot <this-repo> --driver docker
+```

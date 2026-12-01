@@ -1,21 +1,26 @@
-// Dip-buyer for cbBTC/USDC. Flat, it waits for the close to sit well below where it was a few hours
-// ago and buys a slice of cash; once in, it leaves on a profit target, a stop, or a time limit, then
-// rests for a while. If the market never offers a dip it still takes one small paced round trip so
-// the run is never idle all window. Integer arithmetic only; no clock, env or randomness.
+// Dip-buyer for cbBTC/USDC on 1-minute bars (long only, one position at a time).
+//   Entry:    flat, and the close is at least 60 bps below the close 180 bars earlier -> buy with 50%
+//             of cash.
+//   Exit:     sell the whole position when its value reaches cost +250 bps (take profit), falls to
+//             cost -120 bps (stop), or it has been held 240 bars, whichever comes first.
+//   Cooldown: no new entry for 30 bars after an exit.
+//   Pacing:   if no buy has happened by bar 600, buy once with 10% of cash and sell after 20 bars, so
+//             the run still makes a fill when the market never offers a dip.
+// Integer arithmetic only; no clock, env or randomness.
 
 import { BPS, runBars, type BarsState } from './vendor/makefun-bars.ts';
 
 const SYMBOL = 'CBBTC';
 const LOOKBACK = 180;      // bars back for the drop measure
 const DROP_BPS = 60n;      // buy when close is at least this far under the lookback close
-const SIZE_BPS = 5000n;    // share of cash committed per entry
+const SIZE_BPS = 5000n;    // share of cash committed per entry (5000 bps = 50%)
 const TAKE_BPS = 250n;     // exit when position value reaches cost + this
 const STOP_BPS = 120n;     // exit when position value falls to cost - this
 const MAX_HOLD = 240;      // bars before a forced exit
 const COOLDOWN = 30;       // bars to rest after an exit
 const PACE_AT = 600;       // if still never traded by this bar, make one small paced entry
-const PACE_SIZE_BPS = 1000n;
-const PACE_HOLD = 20;
+const PACE_SIZE_BPS = 1000n; // paced entry size: 10% of cash
+const PACE_HOLD = 20;        // bars the paced entry is held before it is sold
 const SLIP = 300;          // max_slippage_bps on every order
 
 const closes: bigint[] = [];
